@@ -1,0 +1,18 @@
+{
+  "name": "Your Name",
+  "contact": {
+    "email": "you@example.com",
+    "linkedin": "linkedin.com/in/yourprofile"
+  },
+  "skills": [],
+  "experience": [
+    {
+      "title": "",
+      "company": "",
+      "years": 0,
+      "highlights": []
+    }
+  ],
+  "education": [],
+  "note": "Replace this file with your real structured resume before running the agent."
+}

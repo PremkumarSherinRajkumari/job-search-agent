@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Search Agent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
+
+  :root {
+    --ink: #14181f;
+    --panel: #1c222c;
+    --panel-raised: #232a36;
+    --border: #333c4a;
+    --paper: #e8e6df;
+    --paper-dim: #9aa1ad;
+    --amber: #c9a227;
+    --amber-bright: #e0bc42;
+    --teal: #4a8c8c;
+    --red: #c0553f;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+  }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--amber);
+    padding-bottom: 16px;
+    margin-bottom: 36px;
+  }
+
+  header h1 {
+    font-family: 'Source Serif 4', serif;
+    font-weight: 600;
+    font-size: 28px;
+    margin: 0;
+    letter-spacing: 0.02em;
+  }
+
+  header .tag {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--amber);
+    text-transform: uppercase;
+  }
+
+  .stamp {
+    display: inline-block;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--paper-dim);
+  }
+
+  .stamp.active { border-color: var(--amber); color: var(--amber); }
+  .stamp.done { border-color: var(--teal); color: var(--teal); }
+
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .card-head .num {
+    color: var(--amber);
+    font-weight: 700;
+    margin-right: 8px;
+  }
+
+  .card-head h2 {
+    font-family: 'Source Serif 4', serif;
+    font-weight: 600;
+    font-size: 17px;
+    margin: 0;
+    display: inline;
+    color: var(--paper);
+  }
+
+  textarea, input[type=text] {
+    width: 100%;
+    background: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--paper);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 12px;
+    resize: vertical;
+  }
+
+  textarea:focus, input:focus {
+    outline: none;
+    border-color: var(--amber);
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+    margin-bottom: 6px;
+  }
+
+  .field { margin-bottom: 14px; }
+  .row { display: flex; gap: 12px; }
+  .row .field { flex: 1; }
+
+  button {
+    background: var(--amber);
+    color: var(--ink);
+    border: none;
+    border-radius: 3px;
+    padding: 11px 22px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  button:hover:not(:disabled) { background: var(--amber-bright); }
+  button:disabled { background: var(--border); color: var(--paper-dim); cursor: not-allowed; }
+
+  .msg { font-size: 12px; margin-top: 10px; color: var(--paper-dim); }
+  .msg.err { color: var(--red); }
+  .msg.ok { color: var(--teal); }
+
+  #result-section { display: none; }
+
+  .verdict-block {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .score-dial {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: 3px solid var(--amber);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Source Serif 4', serif;
+    font-size: 26px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .score-dial.weak { border-color: var(--red); }
+  .score-dial.moderate { border-color: var(--amber); }
+  .score-dial.strong { border-color: var(--teal); }
+
+  .verdict-text .v-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .verdict-text .v-value {
+    font-family: 'Source Serif 4', serif;
+    font-size: 20px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .verdict-text .v-value.weak { color: var(--red); }
+  .verdict-text .v-value.moderate { color: var(--amber); }
+  .verdict-text .v-value.strong { color: var(--teal); }
+
+  .rationale {
+    font-family: 'Source Serif 4', serif;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--paper);
+    margin-bottom: 20px;
+  }
+
+  .col-pair { display: flex; gap: 24px; margin-bottom: 20px; }
+  .col { flex: 1; }
+
+  .col h3 {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin: 0 0 10px;
+  }
+
+  .col.matched h3 { color: var(--teal); }
+  .col.gaps h3 { color: var(--red); }
+
+  .col ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+
+  #tailor-block { display: none; padding-top: 16px; border-top: 1px dashed var(--border); }
+
+  #tailor-block h3 {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin: 0 0 10px;
+  }
+
+  #tailor-block ul { padding-left: 18px; font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
+  #tailor-block p { font-family: 'Source Serif 4', serif; font-size: 14px; line-height: 1.6; }
+
+  .footer-note {
+    text-align: center;
+    font-size: 11px;
+    color: var(--paper-dim);
+    margin-top: 32px;
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Job Search Agent</h1>
+      <div class="tag">Fit assessment &amp; tailoring</div>
+    </div>
+    <span class="stamp" id="stage-stamp">Step 1 of 2</span>
+  </header>
+
+  <section class="card">
+    <div class="card-head">
+      <div><span class="num">01</span><h2>Candidate File</h2></div>
+    </div>
+    <div class="field">
+      <label for="resume-text">Paste resume text</label>
+      <textarea id="resume-text" rows="8" placeholder="Paste your resume here — plain text is fine, no need to format it."></textarea>
+    </div>
+    <button id="btn-parse">Parse resume</button>
+    <div class="msg" id="resume-msg"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><span class="num">02</span><h2>Target Role</h2></div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="company">Company</label>
+        <input type="text" id="company" placeholder="Acme Inc">
+      </div>
+      <div class="field">
+        <label for="role-title">Role title</label>
+        <input type="text" id="role-title" placeholder="Senior ML Engineer">
+      </div>
+    </div>
+    <div class="field">
+      <label for="jd-text">Paste job description</label>
+      <textarea id="jd-text" rows="8" placeholder="Paste the job posting here."></textarea>
+    </div>
+    <button id="btn-score" disabled>Assess fit</button>
+    <div class="msg" id="score-msg"></div>
+  </section>
+
+  <section class="card" id="result-section">
+    <div class="card-head">
+      <div><span class="num">03</span><h2>Verdict</h2></div>
+    </div>
+
+    <div class="verdict-block">
+      <div class="score-dial" id="score-dial">--</div>
+      <div class="verdict-text">
+        <div class="v-label">Fit verdict</div>
+        <div class="v-value" id="verdict-value">--</div>
+      </div>
+    </div>
+
+    <p class="rationale" id="rationale-text"></p>
+
+    <div class="col-pair">
+      <div class="col matched">
+        <h3>Matched skills</h3>
+        <ul id="matched-list"></ul>
+      </div>
+      <div class="col gaps">
+        <h3>Gaps</h3>
+        <ul id="gaps-list"></ul>
+      </div>
+    </div>
+
+    <div id="tailor-block">
+      <h3>Tailored bullets</h3>
+      <ul id="bullets-list"></ul>
+      <h3>Cover letter paragraph</h3>
+      <p id="cover-letter-text"></p>
+    </div>
+  </section>
+
+  <div class="footer-note">Resume text and application data are stored to power future runs — not shared beyond this project.</div>
+
+</div>
+
+<script>
+let resumeId = null;
+
+const stageStamp = document.getElementById('stage-stamp');
+const resumeMsg = document.getElementById('resume-msg');
+const scoreMsg = document.getElementById('score-msg');
+const btnParse = document.getElementById('btn-parse');
+const btnScore = document.getElementById('btn-score');
+
+btnParse.addEventListener('click', async () => {
+  const resumeText = document.getElementById('resume-text').value.trim();
+  if (!resumeText) {
+    resumeMsg.textContent = 'Paste your resume text first.';
+    resumeMsg.className = 'msg err';
+    return;
+  }
+
+  btnParse.disabled = true;
+  btnParse.textContent = 'Parsing…';
+  resumeMsg.textContent = '';
+  resumeMsg.className = 'msg';
+
+  try {
+    const res = await fetch('/api/resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resume_text: resumeText })
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'Failed to parse resume.');
+
+    resumeId = data.resume_id;
+    resumeMsg.textContent = `Parsed as "${data.resume.name || 'candidate'}". Resume ID: ${resumeId}`;
+    resumeMsg.className = 'msg ok';
+    btnScore.disabled = false;
+    stageStamp.textContent = 'Step 2 of 2';
+    stageStamp.className = 'stamp active';
+  } catch (e) {
+    resumeMsg.textContent = e.message;
+    resumeMsg.className = 'msg err';
+  } finally {
+    btnParse.disabled = false;
+    btnParse.textContent = 'Parse resume';
+  }
+});
+
+btnScore.addEventListener('click', async () => {
+  const jobDescription = document.getElementById('jd-text').value.trim();
+  const company = document.getElementById('company').value.trim() || 'unknown';
+  const roleTitle = document.getElementById('role-title').value.trim() || 'unknown';
+
+  if (!jobDescription) {
+    scoreMsg.textContent = 'Paste a job description first.';
+    scoreMsg.className = 'msg err';
+    return;
+  }
+  if (!resumeId) {
+    scoreMsg.textContent = 'Parse a resume first (step 1).';
+    scoreMsg.className = 'msg err';
+    return;
+  }
+
+  btnScore.disabled = true;
+  btnScore.textContent = 'Assessing…';
+  scoreMsg.textContent = '';
+  scoreMsg.className = 'msg';
+
+  try {
+    const res = await fetch('/api/score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        job_description: jobDescription,
+        resume_id: resumeId,
+        company: company,
+        role_title: roleTitle
+      })
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'Failed to score fit.');
+
+    renderResult(data);
+    scoreMsg.textContent = '';
+    stageStamp.textContent = 'Done';
+    stageStamp.className = 'stamp done';
+  } catch (e) {
+    scoreMsg.textContent = e.message;
+    scoreMsg.className = 'msg err';
+  } finally {
+    btnScore.disabled = false;
+    btnScore.textContent = 'Assess fit';
+  }
+});
+
+function renderResult(data) {
+  document.getElementById('result-section').style.display = 'block';
+
+  const dial = document.getElementById('score-dial');
+  dial.textContent = data.fit_score ?? '--';
+  dial.className = 'score-dial ' + (data.verdict || '');
+
+  const verdictEl = document.getElementById('verdict-value');
+  verdictEl.textContent = data.verdict || '--';
+  verdictEl.className = 'v-value ' + (data.verdict || '');
+
+  document.getElementById('rationale-text').textContent = data.rationale || '';
+
+  const matchedList = document.getElementById('matched-list');
+  matchedList.innerHTML = '';
+  (data.matched_skills || []).forEach(s => {
+    const li = document.createElement('li');
+    li.textContent = s;
+    matchedList.appendChild(li);
+  });
+
+  const gapsList = document.getElementById('gaps-list');
+  gapsList.innerHTML = '';
+  (data.gaps || []).forEach(g => {
+    const li = document.createElement('li');
+    li.textContent = g;
+    gapsList.appendChild(li);
+  });
+
+  const tailorBlock = document.getElementById('tailor-block');
+  if (data.tailored_bullets && data.tailored_bullets.length) {
+    tailorBlock.style.display = 'block';
+    const bulletsList = document.getElementById('bullets-list');
+    bulletsList.innerHTML = '';
+    data.tailored_bullets.forEach(b => {
+      const li = document.createElement('li');
+      li.textContent = b;
+      bulletsList.appendChild(li);
+    });
+    document.getElementById('cover-letter-text').textContent = data.cover_letter_paragraph || '';
+  } else {
+    tailorBlock.style.display = 'none';
+  }
+
+  document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
