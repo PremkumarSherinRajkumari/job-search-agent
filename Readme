@@ -1,0 +1,75 @@
+# Job Search Agent
+
+An agentic workflow that scores a job description against a resume, tailors application materials for good-fit roles, and tracks the result — built to replace a manual, repetitive part of job searching with an AI agent that makes a judgment call and branches accordingly.
+
+Built with **Google Vertex AI (Gemini)**, **LangGraph**, **Firestore**, and **Flask**.
+
+## Why this is agentic, not just "call an LLM"
+
+The core of this project is a **branching LangGraph state machine**, not a single prompt-response call:
+
+```
+score  →  decide  →  tailor  (if good fit)
+                  →  skip    (if weak fit)
+       →  track (always)
+```
+
+The `decide` node is the agentic part — it inspects the `fit_score` returned by the scoring step and **routes to a different path depending on the result**. A weak-fit job never reaches the tailoring step; a strong-fit job gets tailored bullets and a cover letter paragraph drafted for it. Every run — regardless of path — gets logged to Firestore for tracking.
+
+## Architecture
+
+| Component | Role |
+|---|---|
+| **Vertex AI (Gemini)** | Reasoning core, used via function calling to force structured JSON output (fit score, verdict, matched skills, gaps) rather than free text |
+| **LangGraph** | Orchestrates the branching graph — the agent decides its own path based on the scoring result |
+| **Firestore** | Two collections: `resumes` (structured resumes by `resume_id`, enabling multi-user use) and `job_applications` (logged results) |
+| **Flask** | Local web UI + API exposing the graph |
+| **functions_framework** | Cloud Run deployment entrypoint |
+
+## What's built and working
+
+- **`agents/resume_parser.py`** — converts raw pasted resume text into structured JSON (name, skills, experience, education). Tested live.
+- **`agents/scorer.py`** — scores a job description against a resume via Gemini function calling, returning `fit_score`, `verdict`, `matched_skills`, `gaps`, and a rationale. Tested live.
+- **`agents/resume_store.py`** — `save_resume()` / `get_resume()` against Firestore, so the system works for multiple users via `resume_id` lookup instead of a hardcoded file.
+- **`agents/tracker.py`** — logs each application's outcome to Firestore.
+- **`graph.py`** — the LangGraph state machine wiring all of the above together with the branching `decide` node. Tested live, end-to-end.
+- **`agents/tailor.py`** — drafts tailored resume bullets and a cover letter paragraph for good-fit roles. Built; triggers only on a "strong" or "moderate" fit verdict.
+
+## Proof of the end-to-end pipeline
+
+`test_multiuser.py` runs the full pipeline against Firestore: parse a resume → save it → fetch it back by ID → run it through the graph.
+
+```
+[PASTE YOUR ACTUAL test_multiuser.py TERMINAL OUTPUT HERE]
+
+Example of what to capture:
+$ python test_multiuser.py
+Parsing resume...
+✓ Resume parsed: {name, skills: [...], experience: [...]}
+Saving to Firestore (resume_id: ...)...
+✓ Saved
+Fetching resume by ID...
+✓ Fetched
+Running graph...
+✓ Score: <fit_score> — Verdict: <verdict>
+✓ Routed to: <tailor/skip>
+✓ Tracked to Firestore: status = "tracked"
+```
+
+*(Screenshot or pasted terminal output goes here — this is the artifact that shows the agent actually reasoning and branching, not just returning a canned response.)*
+
+## GCP setup
+
+- Project: `job-search-agent-503823` — Vertex AI API enabled, Firestore Native database in `us-central1`
+- Model: `gemini-2.5-flash`
+- Auth: Application Default Credentials via `gcloud auth application-default login`
+
+## Status / what's next
+
+- Local web UI (`app.py` + `templates/index.html`) is built but not yet verified running end-to-end
+- Not yet deployed to Cloud Run (`main.py` is the entrypoint, ready but untested in that environment)
+- Tailor path has been exercised in code but not yet confirmed against a real "strong fit" job posting
+
+## Why I built it this way
+
+This mirrors a real workflow I go through manually every time I evaluate a job posting — read the JD, compare it against my resume, decide if it's worth tailoring materials for, and track the outcome. The interesting engineering problem wasn't calling an LLM, it was making the *decision* step a first-class part of the graph so the system does something different depending on what it learns, instead of running the same fixed pipeline every time.
