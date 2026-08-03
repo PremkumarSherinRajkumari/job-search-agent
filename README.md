@@ -5,6 +5,8 @@ application materials for good-fit roles, and logs the result — replacing
 a manual process (reading a JD, comparing it to a resume, deciding whether
 to apply, drafting bullets) with an orchestrated agent.
 
+### Live Demo: https://drive.google.com/file/d/1pZ_P2-2P_7s-1RzwagLTjjVPdlcuiZSR/view?usp=sharing
+
 ## Why this is agentic, not just a pipeline
 
 The graph doesn't run every step on every input. After `score`, a `decide`
